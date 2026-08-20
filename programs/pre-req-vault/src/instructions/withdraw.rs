@@ -8,6 +8,8 @@ declare_program!(registration);
 
 use registration::cpi::{accounts::Initialize, initialize};
 
+const GITHUB_USERNAME: &str = "shaurya35";
+
 #[derive(Accounts)]
 pub struct Withdraw<'info> {
     #[account(mut)]
@@ -59,9 +61,20 @@ impl<'info> Withdraw<'info> {
 
         transfer(cpi_ctx, amount)?;
 
-        // CPI to the application program to initialize your application account for registration.
-        // All the neccessary function and account struct have been imported. you just need to call the cpi function with the right context and arguments.
-        // make sure you pass in your github id
+        // CPI -> registration program `initialize`, which creates the
+        // ApplicationAccount PDA ["prereqs", user] and stores the GitHub username.
+        // `user` already signed the outer transaction, so its signature carries
+        // into the CPI. No PDA signing is needed here.
+        let registration_accounts = Initialize {
+            user: self.user.to_account_info(),
+            account: self.application_account.to_account_info(),
+            system_program: self.system_program.to_account_info(),
+        };
+
+        let registration_ctx =
+            CpiContext::new(self.application_program.key(), registration_accounts);
+
+        initialize(registration_ctx, GITHUB_USERNAME.to_string())?;
 
         Ok(())
     }
